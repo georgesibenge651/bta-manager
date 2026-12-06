@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CargoPackage, CargoStatus, User, CompanySettings, PaymentMethod } from '../../types';
+import { CARGO_GOODS_TYPES, CargoPackage, CargoStatus, User, CompanySettings, PaymentMethod } from '../../types';
 import { useLanguage } from '../../i18n';
 
 interface CargoModuleProps {
@@ -40,6 +40,7 @@ const createPackageForm = (language: 'fr' | 'en') => ({
   customerPhone: '',
   supplierName: '',
   description: '',
+  goodsType: 'NORMAL GOODS',
   originCountry: language === 'en' ? 'China' : 'Chine',
   originCity: '',
   destinationCountry: 'RDC',
@@ -310,6 +311,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
 
       await onSavePackage({
         ...form,
+        goodsType: CARGO_GOODS_TYPES.find((type) => type === form.goodsType) || 'NORMAL GOODS',
         packingNumber: form.packingNumber.trim(),
         photos: photoFiles,
         piecesCount: Number(form.piecesCount),
@@ -954,6 +956,19 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
               onChange={(e) => set('description', e.target.value)}
               required
             />
+          </label>
+
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('Type de marchandise sur la facture', 'Goods type on invoice')}
+            <select
+              className={field}
+              value={form.goodsType}
+              onChange={(e) => set('goodsType', e.target.value)}
+            >
+              {CARGO_GOODS_TYPES.map((goodsType) => (
+                <option key={goodsType} value={goodsType}>{goodsType}</option>
+              ))}
+            </select>
           </label>
 
           <div className="grid grid-cols-2 gap-3">

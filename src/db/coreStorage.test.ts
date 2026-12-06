@@ -352,3 +352,39 @@ test('Cargo: arrival event uses the package destination country', () => {
   assert.equal(updated.events[0].country,'Tanzanie');
   if(repo.persistTimer)clearTimeout(repo.persistTimer);
 });
+
+test('Cargo: invoice goods types persist and legacy packages default to NORMAL GOODS', () => {
+  repo.coreContext=null;
+  repo.state.syncInfo.status='OFFLINE';
+  repo.isBootstrapping=false;
+  repo.sessionUserId='cargo-admin';
+  repo.state.currentUser={id:'cargo-admin',name:'Cargo Admin',role:'ADMIN'};
+  repo.state.cargoPackages=[];
+
+  const goodsTypes=['HK GOODS','NORMAL GOODS','EXPRESS GOODS','MARITIME GOODS'] as const;
+  for (const [index, goodsType] of goodsTypes.entries()) {
+    const pkg=repo.saveCargoPackage({
+      packingNumber:`PKG-GOODS-${index}`,
+      customerName:'Cargo Test',
+      description:'Invoice goods type test',
+      goodsType,
+      piecesCount:1,
+      transportMode:'SEA',
+      volumeCbm:1,
+      unitPriceUSD:1,
+    });
+    assert.equal(pkg.goodsType,goodsType);
+  }
+
+  const legacy=repo.saveCargoPackage({
+    packingNumber:'PKG-GOODS-LEGACY',
+    customerName:'Cargo Test',
+    description:'Legacy invoice goods type test',
+    piecesCount:1,
+    transportMode:'SEA',
+    volumeCbm:1,
+    unitPriceUSD:1,
+  });
+  assert.equal(legacy.goodsType,'NORMAL GOODS');
+  if(repo.persistTimer)clearTimeout(repo.persistTimer);
+});

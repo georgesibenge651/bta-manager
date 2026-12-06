@@ -419,6 +419,15 @@ export type CargoStatus =
 
 export type TransportMode = 'AIR' | 'SEA';
 
+export const CARGO_GOODS_TYPES = [
+  'HK GOODS',
+  'NORMAL GOODS',
+  'EXPRESS GOODS',
+  'MARITIME GOODS',
+] as const;
+
+export type CargoGoodsType = (typeof CARGO_GOODS_TYPES)[number];
+
 export interface CargoEvent {
   id: string;
   packageId: string;
@@ -459,6 +468,8 @@ export interface CargoPackage {
   customerPhone: string;
   supplierName: string;
   description: string;
+  /** Invoice description category. Optional for compatibility with existing packages. */
+  goodsType?: CargoGoodsType;
   originCountry: string;
   originCity: string;
   destinationCountry: string;

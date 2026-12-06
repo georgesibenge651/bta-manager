@@ -27,6 +27,7 @@ ReservationCancellation,
   StockDamageStatus,
   FreeIssue,
   UserRole,
+  CARGO_GOODS_TYPES,
   CargoPackage,
   CargoEvent,
   CargoPayment,
@@ -2683,6 +2684,8 @@ this.state.cargoPackages = [
     );
     if (duplicatePackingNumber) throw new Error('Ce numéro PKG est déjà associé à un autre colis.');
     const piecesCount = Number(input.piecesCount ?? existing?.piecesCount ?? 1);
+    const requestedGoodsType = input.goodsType ?? existing?.goodsType ?? 'NORMAL GOODS';
+    const goodsType = CARGO_GOODS_TYPES.find((item) => item === requestedGoodsType) ?? 'NORMAL GOODS';
     const weightKg = Number(input.weightKg ?? existing?.weightKg ?? 0);
     const volumeCbm = Number(input.volumeCbm ?? existing?.volumeCbm ?? 0);
     if (!Number.isFinite(piecesCount) || piecesCount < 1 || !Number.isFinite(weightKg) || weightKg < 0 || !Number.isFinite(volumeCbm) || volumeCbm < 0) {
@@ -2726,6 +2729,7 @@ this.state.cargoPackages = [
       customerPhone: String(input.customerPhone ?? existing?.customerPhone ?? ''),
       supplierName: String(input.supplierName ?? existing?.supplierName ?? ''),
       description,
+      goodsType,
       originCountry: String(input.originCountry ?? existing?.originCountry ?? 'Chine'),
       originCity: String(input.originCity ?? existing?.originCity ?? ''),
       destinationCountry: String(input.destinationCountry ?? existing?.destinationCountry ?? 'RDC').trim(),
