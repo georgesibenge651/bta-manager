@@ -2676,16 +2676,21 @@ this.state.cargoPackages = [
     const description = String(input.description || existing?.description || '').trim();
     if (!customerName) throw new Error('Le nom du client est obligatoire.');
     if (!description) throw new Error('La description du colis est obligatoire.');
-    const packingNumber = String(input.packingNumber ?? existing?.packingNumber ?? '').trim();
-    if (!packingNumber) throw new Error('Le numéro PKG fourni par le fournisseur est obligatoire.');
-    if (packingNumber.length > 120) throw new Error('Le numéro PKG ne peut pas dépasser 120 caractères.');
+    const packingNumber = String(input.packingNumber ?? existing?.packingNumber ?? '');
+    if (!packingNumber.trim()) throw new Error('Le numéro PKG fourni par le fournisseur est obligatoire.');
+    if ([...packingNumber].length > 500) throw new Error('Le numéro PKG ne peut pas dépasser 500 caractères.');
     const duplicatePackingNumber = this.getCargoPackages().some((item) =>
-      item.id !== existing?.id && item.packingNumber.trim().toLowerCase() === packingNumber.toLowerCase()
+      item.id !== existing?.id && item.packingNumber.trim().toLowerCase() === packingNumber.trim().toLowerCase()
     );
     if (duplicatePackingNumber) throw new Error('Ce numéro PKG est déjà associé à un autre colis.');
     const piecesCount = Number(input.piecesCount ?? existing?.piecesCount ?? 1);
     const requestedGoodsType = input.goodsType ?? existing?.goodsType ?? 'NORMAL GOODS';
-    const goodsType = CARGO_GOODS_TYPES.find((item) => item === requestedGoodsType) ?? 'NORMAL GOODS';
+    const normalizedGoodsType = String(requestedGoodsType) === 'EXPRESS GOODS'
+      ? 'EXPRESS'
+      : String(requestedGoodsType) === 'MARITIME GOODS'
+        ? 'MARITIME'
+        : String(requestedGoodsType);
+    const goodsType = CARGO_GOODS_TYPES.find((item) => item === normalizedGoodsType) ?? 'NORMAL GOODS';
     const weightKg = Number(input.weightKg ?? existing?.weightKg ?? 0);
     const volumeCbm = Number(input.volumeCbm ?? existing?.volumeCbm ?? 0);
     if (!Number.isFinite(piecesCount) || piecesCount < 1 || !Number.isFinite(weightKg) || weightKg < 0 || !Number.isFinite(volumeCbm) || volumeCbm < 0) {

@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CARGO_GOODS_TYPES, CargoPackage, CargoStatus, User, CompanySettings, PaymentMethod } from '../../types';
+import { CARGO_GOODS_TYPES, CARGO_PACKING_NUMBER_MAX_LENGTH, CargoPackage, CargoStatus, User, CompanySettings, PaymentMethod } from '../../types';
 import { useLanguage } from '../../i18n';
 
 interface CargoModuleProps {
@@ -69,7 +69,7 @@ const CARGO_ERROR_TRANSLATIONS: Record<string, string> = {
   'Le nom du client est obligatoire.': 'Customer name is required.',
   'La description du colis est obligatoire.': 'Package description is required.',
   'Le numéro PKG fourni par le fournisseur est obligatoire.': 'The PKG number provided by the supplier is required.',
-  'Le numéro PKG ne peut pas dépasser 120 caractères.': 'The PKG number cannot exceed 120 characters.',
+  'Le numéro PKG ne peut pas dépasser 500 caractères.': 'The PKG number cannot exceed 500 characters.',
   'Ce numéro PKG est déjà associé à un autre colis.': 'This PKG number is already assigned to another package.',
   'Quantité, poids ou volume invalide.': 'Invalid quantity, weight, or volume.',
   'Un montant Cargo historique est invalide.': 'A historical Cargo amount is invalid.',
@@ -312,7 +312,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
       await onSavePackage({
         ...form,
         goodsType: CARGO_GOODS_TYPES.find((type) => type === form.goodsType) || 'NORMAL GOODS',
-        packingNumber: form.packingNumber.trim(),
+        packingNumber: form.packingNumber,
         photos: photoFiles,
         piecesCount: Number(form.piecesCount),
         weightKg: Number(form.weightKg),
@@ -715,7 +715,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
                         />
                         <input
                           className={field}
-                          placeholder={t('Ville', 'City')}
+                          placeholder={t('Lieu actuel', 'Current location')}
                           value={eventForm.city}
                           onChange={(e) =>
                             setEventForm({
@@ -902,6 +902,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
                 className={field}
                 value={form.packingNumber}
                 onChange={(e) => set('packingNumber', e.target.value)}
+                maxLength={CARGO_PACKING_NUMBER_MAX_LENGTH}
                 placeholder={t('Ex. PKG écrit sur le colis', 'e.g. PKG number printed on the package')}
                 required
               />

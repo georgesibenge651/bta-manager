@@ -419,11 +419,13 @@ export type CargoStatus =
 
 export type TransportMode = 'AIR' | 'SEA';
 
+export const CARGO_PACKING_NUMBER_MAX_LENGTH = 500;
+
 export const CARGO_GOODS_TYPES = [
   'HK GOODS',
   'NORMAL GOODS',
-  'EXPRESS GOODS',
-  'MARITIME GOODS',
+  'EXPRESS',
+  'MARITIME',
 ] as const;
 
 export type CargoGoodsType = (typeof CARGO_GOODS_TYPES)[number];

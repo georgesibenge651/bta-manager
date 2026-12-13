@@ -361,7 +361,7 @@ test('Cargo: invoice goods types persist and legacy packages default to NORMAL G
   repo.state.currentUser={id:'cargo-admin',name:'Cargo Admin',role:'ADMIN'};
   repo.state.cargoPackages=[];
 
-  const goodsTypes=['HK GOODS','NORMAL GOODS','EXPRESS GOODS','MARITIME GOODS'] as const;
+  const goodsTypes=['HK GOODS','NORMAL GOODS','EXPRESS','MARITIME'] as const;
   for (const [index, goodsType] of goodsTypes.entries()) {
     const pkg=repo.saveCargoPackage({
       packingNumber:`PKG-GOODS-${index}`,
@@ -386,5 +386,38 @@ test('Cargo: invoice goods types persist and legacy packages default to NORMAL G
     unitPriceUSD:1,
   });
   assert.equal(legacy.goodsType,'NORMAL GOODS');
+
+  const unusualPackingNumber=' PKG /+?#中文🙂 % & = ';
+  const unusualPackage=repo.saveCargoPackage({
+    packingNumber:unusualPackingNumber,
+    customerName:'Cargo Test',
+    description:'Unusual tracking number test',
+    piecesCount:1,
+    transportMode:'SEA',
+    volumeCbm:1,
+    unitPriceUSD:1,
+  });
+  assert.equal(unusualPackage.packingNumber,unusualPackingNumber);
+
+  const longPackingNumber='A'.repeat(500);
+  const longPackage=repo.saveCargoPackage({
+    packingNumber:longPackingNumber,
+    customerName:'Cargo Test',
+    description:'Long tracking number test',
+    piecesCount:1,
+    transportMode:'SEA',
+    volumeCbm:1,
+    unitPriceUSD:1,
+  });
+  assert.equal(longPackage.packingNumber,longPackingNumber);
+  assert.throws(() => repo.saveCargoPackage({
+    packingNumber:'A'.repeat(501),
+    customerName:'Cargo Test',
+    description:'Too long tracking number test',
+    piecesCount:1,
+    transportMode:'SEA',
+    volumeCbm:1,
+    unitPriceUSD:1,
+  }), /500 caractères/);
   if(repo.persistTimer)clearTimeout(repo.persistTimer);
 });
