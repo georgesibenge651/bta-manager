@@ -2819,7 +2819,16 @@ public addCargoPayment(packageId: string, input: Partial<CargoPayment>): CargoPa
     throw new Error('Le montant du paiement doit être supérieur à zéro.');
   }
 
-  if (amountUSD > pkg.remainingBalanceUSD + 0.005) {
+  // Les montants historiques peuvent arriver du serveur sous forme de texte ("30") :
+  // sans conversion, "0" + 30 donne "030" et le solde ne diminue jamais.
+  const totalAmountUSD = Number(pkg.totalAmountUSD);
+  const previousPaidUSD = Number(pkg.amountPaidUSD ?? 0);
+  const remainingBalanceUSD = Number(pkg.remainingBalanceUSD);
+  if (![totalAmountUSD, previousPaidUSD, remainingBalanceUSD].every(Number.isFinite)) {
+    throw new Error('Un montant Cargo historique est invalide.');
+  }
+
+  if (amountUSD > remainingBalanceUSD + 0.005) {
     throw new Error('Le paiement dépasse le solde restant.');
   }
 
@@ -2834,13 +2843,14 @@ public addCargoPayment(packageId: string, input: Partial<CargoPayment>): CargoPa
     notes: input.notes,
   };
 
-  const amountPaidUSD = r2(pkg.amountPaidUSD + payment.amountUSD);
+  const amountPaidUSD = r2(previousPaidUSD + payment.amountUSD);
 
   const updated = {
     ...pkg,
+    totalAmountUSD,
     amountPaidUSD,
     remainingBalanceUSD: r2(
-      Math.max(0, pkg.totalAmountUSD - amountPaidUSD)
+      Math.max(0, totalAmountUSD - amountPaidUSD)
     ),
     payments: [...(pkg.payments || []), payment],
   };

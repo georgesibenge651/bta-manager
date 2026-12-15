@@ -117,6 +117,10 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
   const [selected, setSelected] = useState<CargoPackage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [paymentFeedback, setPaymentFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const [form, setForm] = useState(() => createPackageForm(language));
 
@@ -368,14 +372,23 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
     if (!selected) return;
 
     setError('');
+    setPaymentFeedback(null);
     const rawAmountUSD = paymentForm.amountUSD.trim().replace(',', '.');
     const amountUSD = Number(rawAmountUSD);
     if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(rawAmountUSD) || !Number.isFinite(amountUSD) || amountUSD < 0.01) {
-      setError(t('Saisissez un montant valide (minimum 0,01 USD, deux décimales maximum).', 'Enter a valid amount (minimum USD 0.01, up to two decimal places).'));
+      setPaymentFeedback({
+        type: 'error',
+        message: t('Saisissez un montant valide (minimum 0,01 USD, deux décimales maximum).', 'Enter a valid amount (minimum USD 0.01, up to two decimal places).'),
+      });
       return;
     }
-    if (amountUSD > selected.remainingBalanceUSD + 0.005) {
-      setError(t('Le paiement dépasse le solde restant.', 'The payment exceeds the remaining balance.'));
+    // Utiliser le colis à jour (et non la copie figée au moment de la sélection).
+    const currentPackage = packages.find((item) => item.id === selected.id) ?? selected;
+    if (amountUSD > Number(currentPackage.remainingBalanceUSD) + 0.005) {
+      setPaymentFeedback({
+        type: 'error',
+        message: t('Le paiement dépasse le solde restant.', 'The payment exceeds the remaining balance.'),
+      });
       return;
     }
 
@@ -393,10 +406,15 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
         paymentMethod: 'CASH',
         notes: '',
       });
-
-      setSelected(null);
+      setPaymentFeedback({
+        type: 'success',
+        message: t('Paiement enregistré avec succès.', 'Payment recorded successfully.'),
+      });
     } catch (err) {
-      setError(cargoErrorMessage(err, t, 'Impossible d’enregistrer le paiement.', 'Unable to record the payment.'));
+      setPaymentFeedback({
+        type: 'error',
+        message: cargoErrorMessage(err, t, 'Impossible d’enregistrer le paiement.', 'Unable to record the payment.'),
+      });
     } finally {
       setBusy(false);
     }
@@ -470,6 +488,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
               setTab(item);
               setSelected(null);
               setError('');
+              setPaymentFeedback(null);
             }}
             className={`rounded-xl px-3 py-3 text-xs font-bold ${
               tab === item
@@ -533,6 +552,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
                   onClick={() => {
                     setSelected(pkg);
                     setTab('list');
+                    setPaymentFeedback(null);
                   }}
                   className="flex w-full items-center justify-between border-b border-slate-100 py-3 text-left last:border-0"
                 >
@@ -575,11 +595,10 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
               >
                 <button
                   className="w-full text-left"
-                  onClick={() =>
-                    setSelected(
-                      selected?.id === pkg.id ? null : pkg
-                    )
-                  }
+                  onClick={() => {
+                    setSelected(selected?.id === pkg.id ? null : pkg);
+                    setPaymentFeedback(null);
+                  }}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -778,6 +797,19 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
                         {t('Enregistrer un paiement (USD)', 'Record a payment (USD)')}
                       </h4>
 
+                      {paymentFeedback && (
+                        <p
+                          role={paymentFeedback.type === 'error' ? 'alert' : 'status'}
+                          className={`rounded-lg p-2 text-sm ${
+                            paymentFeedback.type === 'error'
+                              ? 'bg-red-100 text-red-700'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {paymentFeedback.message}
+                        </p>
+                      )}
+
                       <input
                         className={field}
                         type="text"
@@ -821,6 +853,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
                       />
 
                       <button
+                        type="submit"
                         disabled={
                           busy || pkg.remainingBalanceUSD <= 0
                         }

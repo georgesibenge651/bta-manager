@@ -457,3 +457,27 @@ test('Cargo: payment records partial payments and rejects amounts above the bala
   assert.equal(repo.getCargoPackages().find((item) => item.id === pkg.id)?.payments.length,1);
   if(repo.persistTimer)clearTimeout(repo.persistTimer);
 });
+
+test('Cargo: paying the full 30 USD balance settles numeric and text-stored amounts', () => {
+  repo.coreContext=null;
+  repo.state.syncInfo.status='OFFLINE';
+  repo.isBootstrapping=false;
+  repo.sessionUserId='cargo-admin';
+  repo.state.currentUser={id:'cargo-admin',name:'Cargo Admin',role:'ADMIN'};
+  const base={id:'cargo-full-payment',packingNumber:'PKG-FULL',customerName:'Client',description:'Colis',payments:[],events:[]};
+  for (const amounts of [
+    {totalAmountUSD:30,amountPaidUSD:0,remainingBalanceUSD:30},
+    {totalAmountUSD:'30',amountPaidUSD:'0',remainingBalanceUSD:'30'},
+  ]) {
+    repo.state.cargoPackages=[{...base,...amounts}];
+    const paid=repo.addCargoPayment(base.id,{amountUSD:30,paymentMethod:'CASH'});
+    assert.equal(paid.amountPaidUSD,30);
+    assert.equal(paid.remainingBalanceUSD,0);
+    assert.equal(paid.payments.length,1);
+    assert.equal(repo.getCargoPackages()[0].remainingBalanceUSD,0);
+  }
+  repo.state.cargoPackages=[{...base,totalAmountUSD:30,amountPaidUSD:'abc',remainingBalanceUSD:30}];
+  assert.throws(() => repo.addCargoPayment(base.id,{amountUSD:30}), /Un montant Cargo historique est invalide/);
+  assert.equal(repo.getCargoPackages()[0].payments.length,0);
+  if(repo.persistTimer)clearTimeout(repo.persistTimer);
+});
