@@ -421,3 +421,39 @@ test('Cargo: invoice goods types persist and legacy packages default to NORMAL G
   }), /500 caractères/);
   if(repo.persistTimer)clearTimeout(repo.persistTimer);
 });
+
+test('Cargo: payment records partial payments and rejects amounts above the balance', () => {
+  repo.coreContext=null;
+  repo.state.syncInfo.status='OFFLINE';
+  repo.isBootstrapping=false;
+  repo.sessionUserId='cargo-admin';
+  repo.state.currentUser={id:'cargo-admin',name:'Cargo Admin',role:'ADMIN'};
+  repo.state.cargoPackages=[];
+
+  const pkg=repo.saveCargoPackage({
+    packingNumber:'PKG-PAYMENT-TEST',
+    customerName:'Cargo Payment Test',
+    description:'Cargo payment test package',
+    piecesCount:1,
+    transportMode:'SEA',
+    volumeCbm:1,
+    unitPriceUSD:12.5,
+  });
+
+  const partiallyPaid=repo.addCargoPayment(pkg.id,{
+    amountUSD:5,
+    paymentMethod:'CASH',
+    notes:'First installment',
+  });
+  assert.equal(partiallyPaid.payments.length,1);
+  assert.equal(partiallyPaid.payments[0].amountUSD,5);
+  assert.equal(partiallyPaid.amountPaidUSD,5);
+  assert.equal(partiallyPaid.remainingBalanceUSD,7.5);
+
+  assert.throws(
+    () => repo.addCargoPayment(pkg.id,{amountUSD:7.51}),
+    /Le paiement dépasse le solde restant/,
+  );
+  assert.equal(repo.getCargoPackages().find((item) => item.id === pkg.id)?.payments.length,1);
+  if(repo.persistTimer)clearTimeout(repo.persistTimer);
+});

@@ -368,11 +368,22 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
     if (!selected) return;
 
     setError('');
+    const rawAmountUSD = paymentForm.amountUSD.trim().replace(',', '.');
+    const amountUSD = Number(rawAmountUSD);
+    if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(rawAmountUSD) || !Number.isFinite(amountUSD) || amountUSD < 0.01) {
+      setError(t('Saisissez un montant valide (minimum 0,01 USD, deux décimales maximum).', 'Enter a valid amount (minimum USD 0.01, up to two decimal places).'));
+      return;
+    }
+    if (amountUSD > selected.remainingBalanceUSD + 0.005) {
+      setError(t('Le paiement dépasse le solde restant.', 'The payment exceeds the remaining balance.'));
+      return;
+    }
+
     setBusy(true);
 
     try {
       await onAddPayment(selected.id, {
-        amountUSD: Number(paymentForm.amountUSD),
+        amountUSD,
         paymentMethod: paymentForm.paymentMethod,
         notes: paymentForm.notes,
       });
@@ -760,6 +771,7 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
 
                     <form
                       onSubmit={addPayment}
+                      noValidate
                       className="space-y-2 rounded-xl bg-emerald-50 p-3"
                     >
                       <h4 className="text-sm font-bold">
@@ -768,10 +780,8 @@ export const CargoModule: React.FC<CargoModuleProps> = ({
 
                       <input
                         className={field}
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        max={pkg.remainingBalanceUSD}
+                        type="text"
+                        inputMode="decimal"
                         placeholder={t(`Montant USD (solde ${pkg.remainingBalanceUSD})`, `Amount in USD (balance ${pkg.remainingBalanceUSD})`)}
                         value={paymentForm.amountUSD}
                         onChange={(e) =>
