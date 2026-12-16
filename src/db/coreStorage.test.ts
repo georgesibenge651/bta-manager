@@ -481,3 +481,33 @@ test('Cargo: paying the full 30 USD balance settles numeric and text-stored amou
   assert.equal(repo.getCargoPackages()[0].payments.length,0);
   if(repo.persistTimer)clearTimeout(repo.persistTimer);
 });
+
+test('Import-Export: shipment amount can be increased after creation, including text-stored amounts', () => {
+  repo.coreContext=null;
+  repo.state.syncInfo.status='OFFLINE';
+  repo.isBootstrapping=false;
+  repo.sessionUserId='cargo-admin';
+  repo.state.currentUser={id:'cargo-admin',name:'Cargo Admin',role:'ADMIN'};
+  repo.state.importShipments=[];
+  repo.state.importExpenses=[];
+  repo.saveImportExportRecord('shipment',{id:'ie-amount',trackingNumber:'TRK-1',description:'Colis',amountSpentUSD:100});
+
+  const increased=repo.increaseImportShipmentAmount('ie-amount',25.5,'Frais de douane');
+  assert.equal(increased.amountSpentUSD,125.5);
+  assert.equal(repo.getImportExportData().shipments[0].amountSpentUSD,125.5);
+  const expense=repo.getImportExportData().expenses[0];
+  assert.equal(expense.shipmentId,'ie-amount');
+  assert.equal(expense.amountUSD,25.5);
+  assert.equal(expense.description,'Frais de douane');
+
+  // Montant revenu du serveur sous forme de texte, et ancien colis sans montant.
+  repo.state.importShipments[0].amountSpentUSD='125.5';
+  assert.equal(repo.increaseImportShipmentAmount('ie-amount',4.5).amountSpentUSD,130);
+  repo.saveImportExportRecord('shipment',{id:'ie-legacy',trackingNumber:'TRK-2',description:'Ancien colis'});
+  assert.equal(repo.increaseImportShipmentAmount('ie-legacy',10).amountSpentUSD,10);
+
+  assert.throws(() => repo.increaseImportShipmentAmount('ie-amount',0), /supérieur à zéro/);
+  assert.throws(() => repo.increaseImportShipmentAmount('ie-amount',-5), /supérieur à zéro/);
+  assert.equal(repo.getImportExportData().shipments.find((s:any)=>s.id==='ie-amount').amountSpentUSD,130);
+  if(repo.persistTimer)clearTimeout(repo.persistTimer);
+});

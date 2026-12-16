@@ -2652,6 +2652,27 @@ this.state.cargoPackages = [
     this.afterWrite();
   }
 
+  /** Ajoute un montant dépensé à un colis Import-Export et garde la trace dans ses dépenses. */
+  public increaseImportShipmentAmount(shipmentId: string, amountUSD: number, note = '') {
+    this.requireManager();
+    const shipment = (this.state.importShipments || []).find(item => item.id === shipmentId);
+    if (!shipment) throw new Error('Colis introuvable.');
+    const amount = Number(amountUSD);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('Le montant doit être supérieur à zéro.');
+    // Après synchronisation, le montant peut revenir sous forme de texte ("30").
+    const previous = Number(shipment.amountSpentUSD ?? 0);
+    if (!Number.isFinite(previous)) throw new Error('Le montant enregistré pour ce colis est invalide.');
+    const added = r2(amount);
+    this.saveImportExportRecord('expense', {
+      shipmentId, category: 'Montant colis', description: note.trim() || 'Augmentation du montant du colis',
+      date: new Date().toISOString().slice(0, 10), location: '', amount: added, currency: 'USD',
+      exchangeRate: 1, amountUSD: added, payer: this.state.currentUser.name, paymentMethod: 'Espèces',
+    });
+    return this.saveImportExportRecord('shipment', {
+      ...shipment, amountSpentUSD: r2(previous + added),
+    }) as unknown as ImportShipment;
+  }
+
   public deleteImportExportShipment(id: string) {
     this.requireManager();
     for (const [type, rows] of [

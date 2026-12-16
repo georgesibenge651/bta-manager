@@ -33,7 +33,10 @@ const ImportExportModule: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
-  const [form, setForm] = useState({ trackingNumber: '', description: '', weight: '', volume: '', transportMode: 'Aérien' as ImportShipment['transportMode'] });
+  const [form, setForm] = useState({ trackingNumber: '', description: '', weight: '', volume: '', amountSpentUSD: '', transportMode: 'Aérien' as ImportShipment['transportMode'] });
+  const [increaseFor, setIncreaseFor] = useState<string | null>(null);
+  const [increaseAmount, setIncreaseAmount] = useState('');
+  const [increaseNote, setIncreaseNote] = useState('');
 
   const refresh = () => setShipments(appRepository.getImportExportData().shipments);
   useEffect(() => {
@@ -53,7 +56,7 @@ const ImportExportModule: React.FC = () => {
   };
 
   const resetForm = () => {
-    setForm({ trackingNumber: '', description: '', weight: '', volume: '', transportMode: 'Aérien' });
+    setForm({ trackingNumber: '', description: '', weight: '', volume: '', amountSpentUSD: '', transportMode: 'Aérien' });
     setPhotos([]);
     setShowForm(false);
   };
@@ -61,6 +64,12 @@ const ImportExportModule: React.FC = () => {
   const saveShipment = async () => {
     if (!form.trackingNumber.trim() || !form.description.trim()) {
       notify(t('Le numéro tracking et la désignation sont obligatoires.', 'Tracking number and shipment description are required.'));
+      return;
+    }
+    const rawAmount = form.amountSpentUSD.trim().replace(',', '.');
+    const amountSpentUSD = rawAmount === '' ? 0 : Number(rawAmount);
+    if (!Number.isFinite(amountSpentUSD) || amountSpentUSD < 0) {
+      notify(t('Saisissez un montant valide (0 ou plus).', 'Enter a valid amount (0 or more).'));
       return;
     }
     setSaving(true);
@@ -88,6 +97,7 @@ const ImportExportModule: React.FC = () => {
         createdAt: now,
         updatedAt: now,
         transportPriceUSD: 0,
+        amountSpentUSD: Math.round(amountSpentUSD * 100) / 100,
         photos,
         documents: [],
       };
@@ -114,6 +124,24 @@ const ImportExportModule: React.FC = () => {
       location: '', observation: `Statut modifié : ${status}`,
     });
     refresh();
+  };
+
+  const increaseAmountFor = (shipment: ImportShipment) => {
+    const amount = Number(increaseAmount.trim().replace(',', '.'));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      notify(t('Saisissez un montant supérieur à zéro.', 'Enter an amount greater than zero.'));
+      return;
+    }
+    try {
+      appRepository.increaseImportShipmentAmount(shipment.id, amount, increaseNote);
+      setIncreaseFor(null);
+      setIncreaseAmount('');
+      setIncreaseNote('');
+      refresh();
+      notify(t('Montant du colis mis à jour.', 'Shipment amount updated.'));
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t('Erreur lors de la mise à jour du montant.', 'Error updating the amount.'));
+    }
   };
 
   const handlePhotos = async (files: FileList | null) => {
@@ -158,6 +186,9 @@ const ImportExportModule: React.FC = () => {
             </label>
             <label className="text-sm !text-slate-800">{t('Volume (CBM)','Volume (CBM)')}
               <input type="number" min="0" step="0.001" value={form.volume} onChange={e => setForm(v => ({ ...v, volume: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 !bg-white px-3 py-2 !text-slate-900 placeholder:!text-slate-400" placeholder="0" />
+            </label>
+            <label className="text-sm !text-slate-800">{t('Montant dépensé (USD)','Amount spent (USD)')}
+              <input type="text" inputMode="decimal" value={form.amountSpentUSD} onChange={e => setForm(v => ({ ...v, amountSpentUSD: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 !bg-white px-3 py-2 !text-slate-900 placeholder:!text-slate-400" placeholder="0" />
             </label>
             <label className="text-sm !text-slate-800">{t('Transport','Transport')}
               <select value={form.transportMode} onChange={e => setForm(v => ({ ...v, transportMode: e.target.value as ImportShipment['transportMode'] }))} className="mt-1 w-full rounded-lg border border-slate-300 !bg-white px-3 py-2 !text-slate-900 placeholder:!text-slate-400">
@@ -217,7 +248,22 @@ const ImportExportModule: React.FC = () => {
                 <span>{t('Volume :','Volume:')} <b>{shipment.volume || 0} CBM</b></span>
                 <span>{t('Transport :','Transport:')} <b>{shipment.transportMode === 'Aérien' ? t('Aérien','Air') : shipment.transportMode === 'Maritime' ? t('Maritime','Sea') : shipment.transportMode}</b></span>
                 <span>{t('Enregistré :','Registered:')} <b>{shipment.createdAt ? new Date(shipment.createdAt).toLocaleDateString(locale) : '—'}</b></span>
+                <span>{t('Montant dépensé :','Amount spent:')} <b>{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(shipment.amountSpentUSD) || 0)}</b></span>
               </div>
+              {increaseFor === shipment.id ? (
+                <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg bg-amber-50 p-3">
+                  <label className="text-sm !text-slate-800">{t('Montant à ajouter (USD)','Amount to add (USD)')}
+                    <input type="text" inputMode="decimal" value={increaseAmount} onChange={e => setIncreaseAmount(e.target.value)} className="mt-1 block w-36 rounded-lg border border-slate-300 !bg-white px-3 py-2 !text-slate-900" placeholder="0" />
+                  </label>
+                  <label className="min-w-40 flex-1 text-sm !text-slate-800">{t('Motif (facultatif)','Reason (optional)')}
+                    <input value={increaseNote} onChange={e => setIncreaseNote(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 !bg-white px-3 py-2 !text-slate-900" placeholder={t('Ex. frais de douane','e.g. customs fees')} />
+                  </label>
+                  <button onClick={() => increaseAmountFor(shipment)} className="rounded-lg bg-amber-600 px-4 py-2 text-sm text-white">{t('Ajouter','Add')}</button>
+                  <button onClick={() => { setIncreaseFor(null); setIncreaseAmount(''); setIncreaseNote(''); }} className="rounded-lg border px-4 py-2 text-sm">{t('Annuler','Cancel')}</button>
+                </div>
+              ) : (
+                <button onClick={() => { setIncreaseFor(shipment.id); setIncreaseAmount(''); setIncreaseNote(''); }} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-amber-700 hover:text-amber-800"><Plus size={14} /> {t('Augmenter le montant','Increase the amount')}</button>
+              )}
               {!!shipment.photos?.length && <div className="mt-3 flex flex-wrap gap-2">{shipment.photos.map((src, i) => <a key={i} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`Colis ${i + 1}`} className="h-20 w-20 rounded-lg object-cover" /></a>)}</div>}
             </article>
           ))}

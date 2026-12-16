@@ -565,6 +565,8 @@ export interface ImportShipment {
   createdAt: string;
   updatedAt: string;
   transportPriceUSD: number;
+  /** Montant total dépensé pour le colis (USD), augmentable après création. */
+  amountSpentUSD?: number;
   photos: string[];
   documents: string[];
 }
